@@ -29,11 +29,11 @@ jobs:
           done
           cd /tmp/app
           echo '{"name":"goallx","version":"1.0.0","private":true}' > package.json
-          echo '{"appId":"com.goallx.app","appName":"Goall X","webDir":"www"}' > capacitor.config.json
+          echo '{"appId":"com.goallx.app","appName":"Goall X","webDir":"www","server":{"allowNavigation":["*"]}}' > capacitor.config.json
       - name: Build
         working-directory: /tmp/app
         run: |
-          npm install @capacitor/core@7 @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/app@7
           npm install -D @capacitor/cli@7 @capacitor/assets@3
           npx cap add android
           if [ -f assets/logo.png ]; then
