@@ -15,13 +15,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install
-      - run: mkdir www && cp -r index.html manifest.webmanifest sw.js icons www/
-      - run: npx cap add android
-      - run: npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
-      - run: npx cap sync android
-      - run: cd android && ./gradlew assembleDebug
+      - name: Prepare project
+        run: |
+          mkdir -p /tmp/src /tmp/app/www /tmp/app/assets
+          cp -r . /tmp/src/
+          find /tmp/src -name '*.zip' -exec unzip -oq {} -d /tmp/src/unzipped \;
+          PAGE=$(find /tmp/src -name index.html -not -path '*/.git/*' | head -n 1)
+          if [ -z "$PAGE" ]; then echo "::error::index.html পাওয়া যায়নি, আপলোড করুন"; exit 1; fi
+          cp "$PAGE" /tmp/app/www/index.html
+          for n in logo.png icon-512.png 'file_*.png'; do
+            LOGO=$(find /tmp/src -name "$n" | head -n 1)
+            if [ -n "$LOGO" ]; then cp "$LOGO" /tmp/app/assets/logo.png; break; fi
+          done
+          cd /tmp/app
+          echo '{"name":"goallx","version":"1.0.0","private":true}' > package.json
+          echo '{"appId":"com.goallx.app","appName":"Goall X","webDir":"www"}' > capacitor.config.json
+      - name: Build
+        working-directory: /tmp/app
+        run: |
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install -D @capacitor/cli@7 @capacitor/assets@3
+          npx cap add android
+          if [ -f assets/logo.png ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
+          fi
+          npx cap sync android
+          cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GoallX-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: /tmp/app/android/app/build/outputs/apk/debug/app-debug.apk
