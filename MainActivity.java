@@ -146,6 +146,7 @@ public class MainActivity extends Activity {
             registerReceiver(installReceiver, filter);
         }
 
+        if (state == null) removeLeftoverUpdate();
         autoClear();
         web.loadUrl(HOME);
         checkForUpdate(false);
@@ -379,15 +380,29 @@ public class MainActivity extends Activity {
                     copy(in, out);
                 }
                 install(apk);
-                apk.delete();
                 runOnUiThread(progress::dismiss);
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     progress.dismiss();
                     toast("Update failed, please try again");
                 });
+            } finally {
+                // the installer has its own copy by now, so ours is never needed again
+                new File(getCacheDir(), "update.apk").delete();
             }
         }).start();
+    }
+
+    // leftovers from a download or install that was interrupted or never confirmed
+    private void removeLeftoverUpdate() {
+        new File(getCacheDir(), "update.apk").delete();
+        PackageInstaller installer = getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo info : installer.getMySessions()) {
+            try {
+                installer.abandonSession(info.getSessionId());
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void install(File apk) throws Exception {
