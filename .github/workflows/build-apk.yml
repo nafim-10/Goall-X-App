@@ -1,47 +1,46 @@
-name: Build APK
+name: Build Goall X APK
+
 on:
   push:
     branches: [main]
+    paths: [index.html, logo.png, MainActivity.java, AndroidManifest.xml, build.py, .github/workflows/build.yml]
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-      - name: Prepare project
+          java-version: '17'
+      - name: Install tools
         run: |
-          mkdir -p /tmp/src /tmp/app/www /tmp/app/assets
-          cp -r . /tmp/src/
-          find /tmp/src -name '*.zip' -exec unzip -oq {} -d /tmp/src/unzipped \;
-          PAGE=$(find /tmp/src -name index.html -not -path '*/.git/*' | head -n 1)
-          if [ -z "$PAGE" ]; then echo "::error::index.html পাওয়া যায়নি, আপলোড করুন"; exit 1; fi
-          cp "$PAGE" /tmp/app/www/index.html
-          for n in logo.png icon-512.png 'file_*.png'; do
-            LOGO=$(find /tmp/src -name "$n" | head -n 1)
-            if [ -n "$LOGO" ]; then cp "$LOGO" /tmp/app/assets/logo.png; break; fi
-          done
-          cd /tmp/app
-          echo '{"name":"goallx","version":"1.0.0","private":true}' > package.json
-          echo '{"appId":"com.goallx.app","appName":"Goall X","webDir":"www","server":{"allowNavigation":["*"]}}' > capacitor.config.json
-      - name: Build
-        working-directory: /tmp/app
+          pip install pillow
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" > /dev/null || true
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/app@7
-          npm install -D @capacitor/cli@7 @capacitor/assets@3
-          npx cap add android
-          if [ -f assets/logo.png ]; then
-            npx capacitor-assets generate --android --iconBackgroundColor "#000000" --iconBackgroundColorDark "#000000" --splashBackgroundColor "#000000" --splashBackgroundColorDark "#000000"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add KEYSTORE_BASE64 and KEYSTORE_PASSWORD in Settings > Secrets and variables > Actions"
+            exit 1
           fi
-          npx cap sync android
-          cd android && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GoallX-apk
-          path: /tmp/app/android/app/build/outputs/apk/debug/app-debug.apk
+          export KEYSTORE_FILE="$RUNNER_TEMP/goallx.p12"
+          echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$KEYSTORE_FILE"
+          python build.py
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" GoallX.apk version.json --title "Goall X 1.0.$GITHUB_RUN_NUMBER" --notes "Automatic build" --latest \
+            || gh release upload "$TAG" GoallX.apk version.json --clobber
