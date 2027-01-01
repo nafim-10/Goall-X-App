@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
                 if (confirm != null) startActivity(confirm);
             } else if (status != PackageInstaller.STATUS_SUCCESS
                     && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
-                toast("আপডেট ইনস্টল হয়নি: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+                toast("Update not installed: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             }
         }
     };
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (Exception e) {
-            toast("লিংকটি খোলা যায়নি");
+            toast("Could not open the link");
         }
     }
 
@@ -264,10 +264,10 @@ public class MainActivity extends Activity {
         final TextView size = new TextView(this);
         size.setText(sizeText());
         final CheckBox auto = new CheckBox(this);
-        auto.setText("অটো cache clear");
+        auto.setText("Auto clear cache");
         auto.setChecked(prefs.getBoolean("auto_clear", true));
         TextView label = new TextView(this);
-        label.setText("কত MB হলে ক্লিয়ার হবে:");
+        label.setText("Clear when cache reaches (MB):");
         final EditText limit = new EditText(this);
         limit.setInputType(InputType.TYPE_CLASS_NUMBER);
         limit.setText(String.valueOf(prefs.getInt("limit_mb", DEFAULT_LIMIT_MB)));
@@ -278,9 +278,9 @@ public class MainActivity extends Activity {
         box.addView(limit, new ViewGroup.LayoutParams(-1, -2));
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Goall X সেটিংস (ভার্সন " + Config.VERSION_NAME + ")")
+                .setTitle("Goall X Settings (version " + Config.VERSION_NAME + ")")
                 .setView(box)
-                .setPositiveButton("সেভ", (d, w) -> {
+                .setPositiveButton("Save", (d, w) -> {
                     int mb = DEFAULT_LIMIT_MB;
                     try {
                         mb = Integer.parseInt(limit.getText().toString().trim());
@@ -289,19 +289,19 @@ public class MainActivity extends Activity {
                     mb = Math.max(10, Math.min(mb, 2000));
                     prefs.edit().putBoolean("auto_clear", auto.isChecked()).putInt("limit_mb", mb).apply();
                     autoClear();
-                    toast("সেভ হয়েছে: " + mb + " MB");
+                    toast("Saved: " + mb + " MB");
                 })
-                .setNeutralButton("এখনই ক্লিয়ার", (d, w) -> {
+                .setNeutralButton("Clear now", (d, w) -> {
                     clearAppCache();
-                    toast("Cache ক্লিয়ার হয়েছে");
+                    toast("Cache cleared");
                 })
-                .setNegativeButton("আপডেট চেক", (d, w) -> checkForUpdate(true))
+                .setNegativeButton("Check update", (d, w) -> checkForUpdate(true))
                 .create();
         dialog.show();
     }
 
     private String sizeText() {
-        return String.format(java.util.Locale.US, "এখন cache: %.1f MB", cacheBytes() / 1048576.0);
+        return String.format(java.util.Locale.US, "Current cache: %.1f MB", cacheBytes() / 1048576.0);
     }
 
     // ---------- update ----------
@@ -328,19 +328,19 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (latest <= Config.VERSION_CODE) {
-                        if (manual) toast("আপনি লেটেস্ট ভার্সনে আছেন");
+                        if (manual) toast("You have the latest version");
                     } else if (manual || !updateDialogShown) {
                         updateDialogShown = true;
                         new AlertDialog.Builder(this)
-                                .setTitle("নতুন আপডেট এসেছে")
-                                .setMessage("Goall X " + name + " পাওয়া যাচ্ছে।")
-                                .setPositiveButton("আপডেট করুন", (d, w) -> startUpdate())
-                                .setNegativeButton("পরে", null)
+                                .setTitle("New update available")
+                                .setMessage("Goall X " + name + " is now available.")
+                                .setPositiveButton("Update", (d, w) -> startUpdate())
+                                .setNegativeButton("Later", null)
                                 .show();
                     }
                 });
             } catch (Exception e) {
-                if (manual) runOnUiThread(() -> toast("আপডেট চেক করা যায়নি"));
+                if (manual) runOnUiThread(() -> toast("Could not check for updates"));
             }
         }).start();
     }
@@ -361,14 +361,14 @@ public class MainActivity extends Activity {
             return;
         }
         waitingForPermission = true;
-        toast("Goall X এর জন্য 'Install unknown apps' চালু করে ফিরে আসুন");
+        toast("Turn on 'Install unknown apps' for Goall X, then come back");
         startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:" + getPackageName())));
     }
 
     private void downloadAndInstall() {
         final ProgressDialog progress = new ProgressDialog(this);
-        progress.setMessage("আপডেট ডাউনলোড হচ্ছে...");
+        progress.setMessage("Downloading update...");
         progress.setCancelable(false);
         progress.show();
         new Thread(() -> {
@@ -384,7 +384,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     progress.dismiss();
-                    toast("আপডেট ব্যর্থ হয়েছে, আবার চেষ্টা করুন");
+                    toast("Update failed, please try again");
                 });
             }
         }).start();
